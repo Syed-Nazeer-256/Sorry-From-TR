@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorry Navya</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}</style></head>
+<body><canvas id="c" role="img" aria-label="A 3D flower bouquet written with the words Sorry Navya"></canvas>
+<script>
+const TEXT=[..."Sorry Navya ♥ "], TAU=Math.PI*2;
+const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
+const norm=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m)};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+
+// A part is a filled shape (hides what is behind it) plus lines of text that trace it.
+const parts=[]; let offset=0, cur={t0:0,o:[0,0,0]};
+function part(fill,outline,lines,order){const p={fill,outline,lines:lines.map(l=>({...l,o:(offset+=5)})),order,t0:cur.t0,c:cur.o};parts.push(p);return p}
+const curve=(f,n=26)=>Array.from({length:n+1},(_,i)=>f(i/n));
+
+// petal in a flower's local frame: s = base->tip, u = left->right
+function petal(o,fr,ang,d,col,fill,order){
+  const make=k=>{
+    const len=d.len*(.45+.55*k), wid=d.wid*(.6+.4*k), lean=d.lean*(.12+.88*k), curl=d.curl*k, base=d.base||0, point=d.point;
+    const P=(s,u)=>{
+      const w=wid*Math.pow(Math.sin(Math.PI*Math.min(.98,s*(point?.92:.72)+.04)),point?1.1:.6)*(point?1-.5*s*s*s:1);
+      const out=base+len*s*Math.sin(lean)+curl*s*s*s, up=len*s*Math.cos(lean)-curl*.7*s*s*s+.25*w*u*u;
+      const x=out*Math.cos(ang)-u*w*Math.sin(ang), z=out*Math.sin(ang)+u*w*Math.cos(ang);
+      return [0,1,2].map(i=>o[i]+x*fr[0][i]+up*fr[1][i]+z*fr[2][i]);
+    };
+    const tip=point?0:.07;
+    const rim=[...curve(t=>P(t,-1),16),...curve(t=>P(1-tip*Math.pow(2*t-1,2),-1+2*t),12),...curve(t=>P(1-t,1),16)];
+    const lines=[rim, curve(t=>P(.18+.66*t,0),14)];
+    if(point) for(const u of [-.45,.45]) lines.push(curve(t=>P(.2+.5*t,u),12));
+    return {rim,lines};
+  };
+  const g0=make(1);
+  const p=part(fill,g0.rim,g0.lines.map((pts,i)=>({pts,col:col[i?1:0],size:i===0?1:i===1?.82:.72})),order);
+  p.make=make;
+}
+function frame(axis,spin){const up=norm(axis), a=norm(cross(Math.abs(up[1])<.9?[0,1,0]:[1,0,0],up)), b=cross(up,a);
+  const c=Math.cos(spin), s=Math.sin(spin); return [add(a.map(v=>v*c),b,s), up, add(b.map(v=>v*c),a,-s)]}
+
+function rose(o,axis,size,col,fill,spin){
+  const fr=frame(axis,spin);
+  [[5,1.00,1.20,.10],[5,.90,.88,.07],[4,.76,.58,.02],[3,.60,.34,-.02],[3,.42,.14,-.03]].forEach(([n,len,lean,curl],L)=>{
+    for(let i=0;i<n;i++) petal(o,fr,i/n*TAU+L*1.1,{len:len*size*.9,wid:size*(.56-L*.075),lean,curl:curl*size,base:.03*size},col,fill,L*.001);
+  });
+}
+function lily(o,axis,size,col,fill,spin){
+  const fr=frame(axis,spin);
+  for(let i=0;i<6;i++) petal(o,fr,i/6*TAU,{len:size*1.2,wid:size*.34,lean:i%2?1.02:.86,curl:size*.22,point:true},col,fill,(i%2)*.001);
+  const lines=[];
+  for(let i=0;i<6;i++){const a=(i+.5)/6*TAU;
+    lines.push({pts:curve(t=>{const r=size*.34*t*t,h=size*.82*t;return [0,1,2].map(k=>o[k]+fr[0][k]*r*Math.cos(a)+fr[1][k]*h+fr[2][k]*r*Math.sin(a))},8),col:'#ffb347',size:.8})}
+  part(null,[add(o,fr[1],size*.55)],lines,.01);
+}
+const stemEnd=[0,-.95,0];
+function stem(to){part(null,[add(to,[0,-.45,0])],[{pts:curve(t=>[to[0]*(1-t)*(1-t*.35),to[1]+(stemEnd[1]-to[1])*t,to[2]*(1-t)*(1-t*.35)],20),col:'#3f9b55',size:.85}],-.5)}
+
+const PINK=[['#ff7fb0','#d6336c'],'#2a0613'], RED=[['#ff4d5e','#c9182f'],'#260205'],
+      CREAM=[['#ffe8b0','#d9a441'],'#261a05'], BLUSH=[['#ffd1e0','#e88aa8'],'#260d16'],
+      WHITE=[['#ffffff','#ff6fa5'],'#1d0a12'], CORAL=[['#ff9b73','#e0552f'],'#260d05'];
+// seven separate blooms: one in front-top, six around it, so each shape stays readable
+function at(az,el,r){return [r*Math.cos(el)*Math.sin(az),.30+r*Math.sin(el),r*Math.cos(el)*Math.cos(az)]}
+let nth=0; function bloom(kind,az,el,r,size,c,spin){const o=at(az,el,r), axis=norm([o[0]*.7,o[1]+.55,o[2]*.7+.25*Math.cos(az)]); cur={t0:1.2+nth++*.6,o}; stem(o); kind(o,axis,size,c[0],c[1],spin)}
+bloom(rose,  0,   .62,1.02,.64,PINK ,0.2);
+bloom(lily, -1.05,.30,1.25,.64,WHITE,0.5);
+bloom(rose,  1.05,.30,1.20,.58,RED  ,1.4);
+bloom(rose,  2.09,.55,1.15,.56,CREAM,2.1);
+bloom(lily,  3.14,.34,1.22,.58,CORAL,0.1);
+bloom(rose, -2.09,.55,1.15,.56,BLUSH,0.9);
+bloom(rose,  0,  1.47,1.34,.52,RED  ,0.7);
+
+// leaves between the blooms
+cur={t0:5.2,o:[0,0,0]};
+for(let i=0;i<6;i++){const a=i/6*TAU+TAU/12, o=at(a,.12,.45);
+  petal(o,frame([Math.sin(a)*.9,.55,Math.cos(a)*.9],0),Math.PI*.5,{len:.95,wid:.24,lean:.25,curl:.1,point:true},['#63c174','#2f7a43'],'#04140a',-.2)}
+// paper wrap: pleated panels, each outlined in text
+cur={t0:.3,o:[0,-.6,0]};
+for(let i=0;i<10;i++){
+  const a0=i/10*TAU, a1=(i+1.12)/10*TAU;
+  const P=(a,t,peak)=>{const r=.16+.95*Math.pow(t,1.25), y=-.62+(t*(.9+peak))*.98; return [r*Math.sin(a),y,r*Math.cos(a)]};
+  const top=curve(u=>P(a0+(a1-a0)*u,1,.22*Math.sin(Math.PI*u)),12);
+  const rim=[...curve(t=>P(a0,t,0),14),...top,...curve(t=>P(a1,1-t,0),14)];
+  part('#1c0d14',rim,[{pts:rim,col:'#f2cdd9',size:.85},{pts:curve(t=>P((a0+a1)/2,.08+.82*t,.1*t),14),col:'#b9808f',size:.75}],-.1);
+}
+// handle under the knot
+for(let i=0;i<9;i++){const a=i/9*TAU;
+  part(null,[[0,-.85,0]],[{pts:curve(t=>[(.15+.12*t)*Math.sin(a),-.66-.58*t,(.15+.12*t)*Math.cos(a)],12),col:'#c99aaa',size:.8}],0)}
+// ribbon and bow
+cur={t0:6.2,o:[0,-.62,0]};
+const RIB='#ffffff';
+part(null,[[0,-.62,0]],[0,.06].map(d=>({pts:curve(t=>[.2*Math.sin(t*TAU),-.62-d,.2*Math.cos(t*TAU)],30),col:RIB,size:.85})),0);
+for(const side of [-1,1]){
+  part(null,[[side*.25,-.62,.34]],[1,.66].map(k=>({pts:curve(t=>{const a=t*TAU, s=Math.sin(a/2);return [side*.52*k*s,-.65+.17*k*Math.sin(a)+.1*s,.23+.14*s]},30),col:'#ff8fb6',size:.9})),.02);
+  part(null,[[side*.15,-.9,.34]],[{pts:curve(t=>[side*(.04+.28*t),-.66-.62*t,.24+.22*t],14),col:'#ff8fb6',size:.9}],.02);
+}
+
+// ---- camera and drawing ----
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+let W,H,dpr,yaw=0,tilt=.55,zoom=1,drag=null,down=null,lastTouch=-1e9,T=0;
+function resize(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px'}
+addEventListener('resize',resize);resize();
+const clamp=x=>Math.max(0,Math.min(1,x)), ease=x=>1-Math.pow(1-clamp(x),3);
+const spring=x=>{x=clamp(x);return 1+2.4*Math.pow(x-1,3)+1.4*Math.pow(x-1,2)}; // small overshoot
+const hash=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
+const sparks=[];
+function burst(x,y,n){for(let i=0;i<n;i++){const a=Math.random()*TAU, v=60+Math.random()*260;
+  sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,life:1,size:9+Math.random()*16,
+    ch:Math.random()<.75?'♥':Math.random()<.5?'Sorry':'Navya',col:['#ff4d79','#ff8fb6','#ffd1e0','#ffffff','#ffc94d'][i%5]})}}
+cv.addEventListener('pointerdown',e=>{drag=down=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.008;tilt=Math.max(-.15,Math.min(1.1,tilt+(e.clientY-drag[1])*.005));drag=[e.clientX,e.clientY];lastTouch=performance.now()});
+cv.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<8)burst(e.clientX,e.clientY,34);drag=down=null});
+cv.addEventListener('pointercancel',()=>drag=down=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.6,Math.min(2.8,zoom*(e.deltaY>0?.92:1.08)))},{passive:false});
+
+let proj, fs;
+// write a polyline in words; while t0 is recent the letters fly in from a swirl
+function write(pts,col,size,k,t0,alpha){
+  const q=pts.map(proj), px=fs*size, step=px*.62;
+  g.font=`bold ${px}px Consolas,"Courier New",monospace`; g.fillStyle=col;
+  let d=step/2;
+  for(let i=1;i<q.length;i++){
+    const dx=q[i][0]-q[i-1][0], dy=q[i][1]-q[i-1][1], len=Math.hypot(dx,dy); if(!len)continue;
+    let a=Math.atan2(dy,dx); const flip=Math.cos(a)<0; if(flip)a+=Math.PI;
+    for(;d<=len;d+=step,k++){
+      const ch=TEXT[(((flip?-k:k)%TEXT.length)+TEXT.length)%TEXT.length]; if(ch===' ')continue;
+      let x=q[i-1][0]+dx*d/len, y=q[i-1][1]+dy*d/len, r=a, al=alpha;
+      const e=ease((T-t0-hash(k)*.9)/1.3); if(e<=0)continue;
+      if(e<1){const sw=hash(k+7)*TAU+(1-e)*4, far=(1-e)*(.35+hash(k+3)*.5)*Math.max(W,H);
+        x+=Math.cos(sw)*far; y+=Math.sin(sw)*far*.8; r+=(1-e)*6; al=alpha*e}
+      const c=Math.cos(r)*dpr, s=Math.sin(r)*dpr;
+      g.globalAlpha=al; g.setTransform(c,s,-s,c,x*dpr,y*dpr); g.fillText(ch,0,0);
+    }
+    d-=len;
+  }
+  g.setTransform(dpr,0,0,dpr,0,0);
+}
+
+function butterfly(){
+  if(T<6.8)return;
+  const u=ease((T-6.8)/4.5), a=(1-u)*9+.5;
+  const land=[.12,1.82,.25], p=[land[0]+Math.sin(a)*1.9*(1-u), land[1]+(1-u)*.7*Math.sin(a*1.7), land[2]+Math.cos(a)*1.3*(1-u)];
+  const flap=Math.sin(T*(u<1?15:3.2))*(u<1?.9:.55)+.35;
+  for(const side of [-1,1]) for(const [dir,sz,col,ph] of [[.55,.42,'#6fd6ff',0],[-.7,.30,'#4d8dff',3]]){
+    const wing=k=>curve(t=>{const q=t*TAU, r=sz*k*Math.sin(t*Math.PI), an=dir+.55*Math.sin(q), out=r*Math.cos(an);
+      return [p[0]+side*out*Math.cos(flap), p[1]+out*Math.sin(flap), p[2]+r*Math.sin(an)]},22);
+    write(wing(1),col,.7,ph,0,1); write(wing(.55),'#bfeaff',.55,ph+4,0,1);
+  }
+}
+
+function draw(t,dt){
+  T=t;
+  g.setTransform(dpr,0,0,dpr,0,0); g.globalAlpha=1;
+  const bg=g.createRadialGradient(W/2,H*.45,0,W/2,H*.45,Math.max(W,H)*.6), warm=ease((t-3)/6)*(1+.12*Math.sin(t*2));
+  bg.addColorStop(0,`rgb(${38*warm|0},${8*warm|0},${20*warm|0})`); bg.addColorStop(1,'#000'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  g.textAlign='center'; g.textBaseline='middle';
+  // rising hearts and words behind the bouquet
+  const rise=ease((t-4)/4);
+  for(let i=0;i<46;i++){
+    const sp=.025+hash(i)*.05, y=H*(1.08-((t*sp+hash(i+9))%1)*1.16), x=hash(i+4)*W+Math.sin(t*.8+i)*18;
+    g.globalAlpha=rise*(.12+.3*hash(i+2)); g.fillStyle=i%3?'#ff5c8a':'#ffc2d6';
+    g.font=`${9+hash(i+5)*13}px Consolas,monospace`; g.fillText(i%5?'♥':'sorry',x,y);
+  }
+  // camera: close on the front rose while it opens, then pull back; a soft heartbeat afterwards
+  const cine=1+.75*(ease((t-.8)/2.2)-ease((t-4.2)/3)), beat=1+.012*ease((t-8)/2)*Math.pow(Math.max(0,Math.sin(t*3.6)),6);
+  const S=Math.min(W/3.05,H/4.4)*zoom*cine*beat; fs=Math.max(6.5,S*.064);
+  const spinYaw=yaw+(1-ease(t/7))*-1.6, lift=(cine-1)*.55;
+  const ca=Math.cos(spinYaw),sa=Math.sin(spinYaw),ct=Math.cos(tilt),st=Math.sin(tilt);
+  proj=p=>{const x=p[0]*ca+p[2]*sa, z0=-p[0]*sa+p[2]*ca, y=p[1]-.28-lift, yy=y*ct-z0*st, z=y*st+z0*ct, f=7/(7-z);
+    return [W/2+x*S*f, H*.46-yy*S*f, z]};
+
+  const list=[];
+  for(const pt of parts){
+    const age=t-pt.t0; if(age<=0)continue;
+    let outline=pt.outline, lines=pt.lines.map(l=>l.pts);
+    const k=spring(age/2.2);
+    if(pt.make){ if(age<2.2){const q=pt.make(k); outline=q.rim; lines=q.lines} }
+    const o=outline.map(proj);
+    list.push({pt,o,lines,age,z:o.reduce((s,p)=>s+p[2],0)/o.length+pt.order});
+  }
+  list.sort((a,b)=>a.z-b.z);
+  for(const {pt,o,lines,age,z} of list){
+    if(pt.fill){g.globalAlpha=clamp((age-.5)/1.2)*.94; g.fillStyle=pt.fill; g.beginPath(); o.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.fill()}
+    const alpha=Math.max(.45,Math.min(1,.82+z*.22));
+    lines.forEach((pts,i)=>{const l=pt.lines[i]; write(pts,l.col,l.size,l.o,pt.t0,alpha)});
+    // a shine that sweeps over the flowers every few seconds
+    const shine=((t-9)%5)/1.4;
+    if(t>9&&shine<1&&pt.fill){const sx=W*(shine*1.6-.3), cx=o.reduce((s,p)=>s+p[0],0)/o.length, near=1-Math.abs(cx-sx)/(W*.12);
+      if(near>0){g.globalCompositeOperation='lighter'; write(lines[0],'#ffffff',pt.lines[0].size,pt.lines[0].o,0,near*.6); g.globalCompositeOperation='source-over'}}
+  }
+  butterfly();
+  // twinkles around the bouquet
+  for(let i=0;i<34;i++){const tw=Math.pow(Math.max(0,Math.sin(t*(1.2+hash(i)*2.4)+i*5)),8); if(tw<.05||t<7)continue;
+    const a=hash(i+1)*TAU, r=.5+hash(i+2), q=proj([Math.cos(a)*r*1.4,hash(i+3)*2.4-.6,Math.sin(a)*r*1.4]);
+    g.globalAlpha=tw; g.fillStyle='#fff'; g.font=`${10+hash(i+4)*14}px sans-serif`; g.fillText('✦',q[0],q[1])}
+  // tap bursts, plus automatic fireworks when the bouquet is finished
+  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i]; p.life-=dt*.6; if(p.life<=0){sparks.splice(i,1);continue}
+    p.vy+=170*dt; p.vx*=1-dt*.9; p.x+=p.vx*dt; p.y+=p.vy*dt;
+    g.globalAlpha=Math.min(1,p.life*1.6); g.fillStyle=p.col; g.font=`bold ${p.size}px Consolas,monospace`; g.fillText(p.ch,p.x,p.y)}
+  // the message types itself, then beats like a heart
+  const MSG=[...'Sorry Navya ♥'], n=Math.min(MSG.length,Math.max(0,Math.floor((t-8)*7)));
+  if(n){const big=Math.min(46,W/10)*(beat*4-3), y=H-Math.max(52,H*.09);
+    g.globalAlpha=1; g.font=`bold ${big}px Consolas,"Courier New",monospace`; g.fillStyle='#ffc2d6';
+    g.shadowColor='#ff4d79'; g.shadowBlur=18+10*Math.sin(t*3); g.textAlign='left';
+    const x=W/2-g.measureText(MSG.join('')).width/2; g.fillText(MSG.slice(0,n).join(''),x,y); g.shadowBlur=0; g.textAlign='center';
+    g.globalAlpha=ease((t-12)/2)*.55; g.font=`${Math.max(11,big*.3)}px Consolas,monospace`; g.fillStyle='#fff'; g.fillText('tap anywhere ♥',W/2,y+big*.95)}
+  g.globalAlpha=1;
+}
+const q=new URLSearchParams(location.search);
+let start=performance.now(), last=start, shown=0;
+(function loop(now=performance.now()){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000)); last=now;
+  const t=q.has('t')?+q.get('t'):(now-start)/1000;
+  if(!drag&&now-lastTouch>2500&&!q.has('t')&&t>7) yaw+=dt*.26;
+  if(shown<1&&t>9.4){shown=1; burst(W*.22,H*.2,40); burst(W*.78,H*.26,40)}
+  draw(t,dt); requestAnimationFrame(loop);
+})();
+</script></body></html>
